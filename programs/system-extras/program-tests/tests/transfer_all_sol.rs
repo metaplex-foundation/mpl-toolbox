@@ -1,19 +1,18 @@
-#![cfg(feature = "test-bpf")]
-
-pub mod utils;
+mod utils;
 
 mod transfer_all_sol {
-    use crate::utils::{airdrop, get_balance, program_test, send_transaction};
+    use crate::utils::{
+        airdrop, get_balance, program_test, send_transaction, transfer_all_sol_instruction,
+        SystemExtrasInstruction, PROGRAM_ID, SPL_TOKEN_ID,
+    };
     use assert_matches::assert_matches;
-    use borsh::BorshSerialize;
-    use mpl_system_extras::instruction::{transfer_all_sol_instruction, SystemExtrasInstruction};
-    use solana_program::instruction::{AccountMeta, Instruction, InstructionError::Custom};
-    use solana_program::system_instruction::create_account;
-    use solana_program_test::*;
+    use solana_program_test::tokio;
     use solana_sdk::{
+        instruction::{AccountMeta, Instruction, InstructionError::Custom},
         signature::{Keypair, Signer},
         transaction::{Transaction, TransactionError},
     };
+    use solana_system_interface::instruction::create_account;
 
     #[tokio::test]
     async fn test_it_transfers_all_lamports_from_a_source_account() {
@@ -89,15 +88,13 @@ mod transfer_all_sol {
         // When we transfer all the lamports from the source account to the destination account
         let transaction = Transaction::new_signed_with_payer(
             &[Instruction {
-                program_id: mpl_system_extras::id(),
+                program_id: PROGRAM_ID,
                 accounts: vec![
                     AccountMeta::new(source.pubkey(), true),
                     AccountMeta::new(destination.pubkey(), false),
                     AccountMeta::new_readonly(fake_system_program, false),
                 ],
-                data: SystemExtrasInstruction::TransferAllSol
-                    .try_to_vec()
-                    .unwrap(),
+                data: SystemExtrasInstruction::TransferAllSol.data(),
             }],
             Some(&source.pubkey()),
             &[&source],
@@ -126,7 +123,7 @@ mod transfer_all_sol {
                 &source.pubkey(),
                 5_000_000_000,
                 1_000,
-                &spl_token::id(),
+                &SPL_TOKEN_ID,
             )],
             Some(&context.payer.pubkey()),
             &[&context.payer, &source],

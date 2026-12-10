@@ -1,0 +1,21 @@
+[package]
+name = "mpl-token-extras-program-tests"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Integration tests for the mpl-token-extras SBF program."
+publish = false
+
+# A Cargo workspace of its own, with its own lock file: these tests run on
+# solana-program-test 4.x (the first that loads SBPF v3 programs), which
+# cannot resolve next to the program's solana-program 1.18. The program crate
+# is not linked; instructions are built by hand from its instruction.rs and the
+# program is loaded from SBF_OUT_DIR (programs/.bin, see
+# configs/scripts/program/test.sh).
+[workspace]
+
+[dev-dependencies]
+assert_matches = "1.5.0"
+solana-program-test = { version = "~4.3", features = ["agave-unstable-api"] }
+solana-sdk = "4.1"
+solana-system-interface = { version = "3.0.0", features = ["bincode"] }
