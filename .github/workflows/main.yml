@@ -27,8 +27,6 @@ jobs:
     uses: metaplex-foundation/actions/.github/workflows/build-programs.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: read
-    with:
-      sbf_tools_version: 4.5.0
 
   test_programs:
     name: Programs
@@ -39,7 +37,6 @@ jobs:
       contents: read
     with:
       program_matrix: ${{ needs.changes.outputs.program_matrix }}
-      sbf_tools_version: 4.5.0
 
   generate_clients:
     name: Generate clients
