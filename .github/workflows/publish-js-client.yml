@@ -52,10 +52,11 @@ jobs:
           # This repository cuts no program releases, so no tag has been
           # tested by CI: every ref is built and tested before publishing.
           TYPE=ref
+          REF_PATH="$(jq -rn --arg r "$GIT_REF" '$r | @uri | gsub("%2F"; "/")')"
           if [ -z "$GIT_REF" ]; then
             SHA="$GITHUB_SHA"
           else
-            SHA="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GIT_REF}" --jq .sha)" \
+            SHA="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${REF_PATH}" --jq .sha)" \
               || { echo "::error::'$GIT_REF' is not a commit, branch or tag of this repository"; exit 1; }
           fi
           echo "type=$TYPE" >> "$GITHUB_OUTPUT"
@@ -66,7 +67,7 @@ jobs:
     name: Programs
     if: needs.check_tag.outputs.type == 'ref'
     needs: check_tag
-    uses: metaplex-foundation/actions/.github/workflows/build-programs.yml@e254cd631b3f153962713348579b5080ccc74cd2 # v2.1.1
+    uses: metaplex-foundation/actions/.github/workflows/build-programs.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: read
     with:
@@ -76,7 +77,7 @@ jobs:
     name: JS client
     if: needs.check_tag.outputs.type == 'ref'
     needs: [check_tag, build_programs]
-    uses: metaplex-foundation/actions/.github/workflows/test-js-client.yml@e254cd631b3f153962713348579b5080ccc74cd2 # v2.1.1
+    uses: metaplex-foundation/actions/.github/workflows/test-js-client.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: read
     with:
@@ -91,7 +92,7 @@ jobs:
           || (needs.build_programs.result == 'success'
           && needs.test_js.result == 'success'))
     needs: [check_tag, build_programs, test_js]
-    uses: metaplex-foundation/actions/.github/workflows/publish-js-client.yml@e254cd631b3f153962713348579b5080ccc74cd2 # v2.1.1
+    uses: metaplex-foundation/actions/.github/workflows/publish-js-client.yml@be9a347c2c170c005bac57adfe9403b29d0569a1 # v2.3.0
     permissions:
       contents: write
       pull-requests: write

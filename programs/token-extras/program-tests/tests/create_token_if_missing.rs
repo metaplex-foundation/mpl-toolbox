@@ -1,31 +1,21 @@
-#![cfg(feature = "test-bpf")]
-
-pub mod utils;
+mod utils;
 
 mod create_token_if_missing {
     use crate::utils::{
-        airdrop, create_mint, create_token, get_account, get_balance, get_rent, get_token,
-        program_test, send_transaction,
+        airdrop, create_associated_token_account, create_mint, create_token,
+        create_token_if_missing_instruction, get_account, get_associated_token_address,
+        get_balance, get_rent, get_token, program_test, send_transaction, TokenExtrasInstruction,
+        PROGRAM_ID, SPL_ATA_ID, SPL_TOKEN_ID, TOKEN_ACCOUNT_LEN,
     };
     use assert_matches::assert_matches;
-    use borsh::BorshSerialize;
-    use mpl_token_extras::instruction::{
-        create_token_if_missing_instruction, TokenExtrasInstruction,
-    };
-    use solana_program::{
-        instruction::{AccountMeta, Instruction, InstructionError::Custom},
-        program_pack::Pack,
-        system_program,
-    };
-    use solana_program_test::*;
+    use solana_program_test::tokio;
     use solana_sdk::{
         account::{Account, AccountSharedData},
+        instruction::{AccountMeta, Instruction, InstructionError::Custom},
         signature::{Keypair, Signer},
         transaction::{Transaction, TransactionError},
     };
-    use spl_associated_token_account::{
-        get_associated_token_address, instruction::create_associated_token_account,
-    };
+    use solana_system_interface::program as system_program;
 
     #[tokio::test]
     async fn test_it_creates_a_new_associated_token_if_missing() {
@@ -57,7 +47,7 @@ mod create_token_if_missing {
         // Then an associated token account was created with the expected data.
         let raw_account = get_account(&mut context, &new_token).await;
         let parsed_account = get_token(&mut context, &new_token).await;
-        assert_eq!(raw_account.owner, spl_token::id());
+        assert_eq!(raw_account.owner, SPL_TOKEN_ID);
         assert_eq!(parsed_account.mint, mint.pubkey());
         assert_eq!(parsed_account.owner, owner.pubkey());
     }
@@ -97,7 +87,7 @@ mod create_token_if_missing {
 
         // Then the payer was charged for the storage fees.
         let rent = get_rent(&mut context).await;
-        let rent_exemption = rent.minimum_balance(spl_token::state::Account::LEN);
+        let rent_exemption = rent.minimum_balance(TOKEN_ACCOUNT_LEN);
         let payer_balance = get_balance(&mut context, &payer.pubkey()).await;
         assert_eq!(payer_balance, 10_000_000_000 - rent_exemption);
     }
@@ -121,7 +111,7 @@ mod create_token_if_missing {
             &payer.pubkey(),
             &owner.pubkey(),
             &mint.pubkey(),
-            &spl_token::id(),
+            &SPL_TOKEN_ID,
         );
 
         // When we call the "CreateTokenIfMissing" instruction.
@@ -203,7 +193,7 @@ mod create_token_if_missing {
         // When we try to create a token account if missing.
         let transaction = Transaction::new_signed_with_payer(
             &[Instruction {
-                program_id: mpl_token_extras::id(),
+                program_id: PROGRAM_ID,
                 accounts: vec![
                     AccountMeta::new(context.payer.pubkey(), true),
                     AccountMeta::new_readonly(new_token, false),
@@ -211,12 +201,10 @@ mod create_token_if_missing {
                     AccountMeta::new_readonly(owner.pubkey(), false),
                     AccountMeta::new(new_token, false),
                     AccountMeta::new_readonly(fake_system_program, false),
-                    AccountMeta::new_readonly(spl_token::id(), false),
-                    AccountMeta::new_readonly(spl_associated_token_account::id(), false),
+                    AccountMeta::new_readonly(SPL_TOKEN_ID, false),
+                    AccountMeta::new_readonly(SPL_ATA_ID, false),
                 ],
-                data: TokenExtrasInstruction::CreateTokenIfMissing
-                    .try_to_vec()
-                    .unwrap(),
+                data: TokenExtrasInstruction::CreateTokenIfMissing.data(),
             }],
             Some(&context.payer.pubkey()),
             &[&context.payer],
@@ -245,20 +233,18 @@ mod create_token_if_missing {
         // When we try to create a token account if missing.
         let transaction = Transaction::new_signed_with_payer(
             &[Instruction {
-                program_id: mpl_token_extras::id(),
+                program_id: PROGRAM_ID,
                 accounts: vec![
                     AccountMeta::new(context.payer.pubkey(), true),
                     AccountMeta::new_readonly(new_token, false),
                     AccountMeta::new_readonly(mint.pubkey(), false),
                     AccountMeta::new_readonly(owner.pubkey(), false),
                     AccountMeta::new(new_token, false),
-                    AccountMeta::new_readonly(system_program::id(), false),
+                    AccountMeta::new_readonly(system_program::ID, false),
                     AccountMeta::new_readonly(fake_token_program, false),
-                    AccountMeta::new_readonly(spl_associated_token_account::id(), false),
+                    AccountMeta::new_readonly(SPL_ATA_ID, false),
                 ],
-                data: TokenExtrasInstruction::CreateTokenIfMissing
-                    .try_to_vec()
-                    .unwrap(),
+                data: TokenExtrasInstruction::CreateTokenIfMissing.data(),
             }],
             Some(&context.payer.pubkey()),
             &[&context.payer],
@@ -287,20 +273,18 @@ mod create_token_if_missing {
         // When we try to create a token account if missing.
         let transaction = Transaction::new_signed_with_payer(
             &[Instruction {
-                program_id: mpl_token_extras::id(),
+                program_id: PROGRAM_ID,
                 accounts: vec![
                     AccountMeta::new(context.payer.pubkey(), true),
                     AccountMeta::new_readonly(new_token, false),
                     AccountMeta::new_readonly(mint.pubkey(), false),
                     AccountMeta::new_readonly(owner.pubkey(), false),
                     AccountMeta::new(new_token, false),
-                    AccountMeta::new_readonly(system_program::id(), false),
-                    AccountMeta::new_readonly(spl_token::id(), false),
+                    AccountMeta::new_readonly(system_program::ID, false),
+                    AccountMeta::new_readonly(SPL_TOKEN_ID, false),
                     AccountMeta::new_readonly(fake_ata_program, false),
                 ],
-                data: TokenExtrasInstruction::CreateTokenIfMissing
-                    .try_to_vec()
-                    .unwrap(),
+                data: TokenExtrasInstruction::CreateTokenIfMissing.data(),
             }],
             Some(&context.payer.pubkey()),
             &[&context.payer],
@@ -365,7 +349,7 @@ mod create_token_if_missing {
         context.set_account(
             &wrong_token.pubkey(),
             &AccountSharedData::from(Account {
-                owner: system_program::id(),
+                owner: system_program::ID,
                 ..wrong_token_account
             }),
         );
