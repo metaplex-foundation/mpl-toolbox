@@ -14,6 +14,12 @@ publish = false
 # configs/scripts/program/test.sh).
 [workspace]
 
+# Mirrors the program crate's features, so that configs/scripts/program/test.sh
+# can pass the same arguments (for example `--features test-bpf`) to both
+# `cargo test-sbf` and this crate's `cargo test`.
+[features]
+test-bpf = []
+
 [dev-dependencies]
 assert_matches = "1.5.0"
 solana-program-test = { version = "~4.3", features = ["agave-unstable-api"] }
