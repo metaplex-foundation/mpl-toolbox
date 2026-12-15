@@ -1,17 +1,14 @@
-#![cfg(feature = "test-bpf")]
-
-pub mod utils;
+mod utils;
 
 mod create_account_with_rent {
-    use crate::utils::{airdrop, get_account, get_rent, program_test, send_transaction};
-    use assert_matches::assert_matches;
-    use borsh::BorshSerialize;
-    use mpl_system_extras::instruction::{
-        create_account_with_rent_instruction, SystemExtrasInstruction,
+    use crate::utils::{
+        airdrop, create_account_with_rent_instruction, get_account, get_rent, program_test,
+        send_transaction, SystemExtrasInstruction, PROGRAM_ID,
     };
-    use solana_program::instruction::{AccountMeta, Instruction, InstructionError::Custom};
-    use solana_program_test::*;
+    use assert_matches::assert_matches;
+    use solana_program_test::tokio;
     use solana_sdk::{
+        instruction::{AccountMeta, Instruction, InstructionError::Custom},
         signature::{Keypair, Signer},
         transaction::{Transaction, TransactionError},
     };
@@ -29,7 +26,7 @@ mod create_account_with_rent {
                 &context.payer.pubkey(),
                 &new_account.pubkey(),
                 42,
-                mpl_system_extras::id(),
+                PROGRAM_ID,
             )],
             Some(&context.payer.pubkey()),
             &[&context.payer, &new_account],
@@ -46,7 +43,7 @@ mod create_account_with_rent {
         assert_eq!(account.lamports, rent.minimum_balance(42));
 
         // And the right program owner was set.
-        assert_eq!(account.owner, mpl_system_extras::id());
+        assert_eq!(account.owner, PROGRAM_ID);
     }
 
     #[tokio::test]
@@ -63,7 +60,7 @@ mod create_account_with_rent {
                 &payer.pubkey(),
                 &new_account.pubkey(),
                 42,
-                mpl_system_extras::id(),
+                PROGRAM_ID,
             )],
             // Note that we let the context payer pay for the transaction fee
             // so that we can assert the exact amount of lamports transferred.
@@ -97,7 +94,7 @@ mod create_account_with_rent {
                 &payer.pubkey(),
                 &new_account.pubkey(),
                 42,
-                mpl_system_extras::id(),
+                PROGRAM_ID,
             )],
             // Note that we let the context payer pay for the transaction
             // fee so that the transaction can be processed.
@@ -127,7 +124,7 @@ mod create_account_with_rent {
         // the lamports, using the "CreateAccountWithRent" instruction.
         let transaction = Transaction::new_signed_with_payer(
             &[Instruction {
-                program_id: mpl_system_extras::id(),
+                program_id: PROGRAM_ID,
                 accounts: vec![
                     AccountMeta::new(context.payer.pubkey(), true),
                     AccountMeta::new(new_account.pubkey(), true),
@@ -135,10 +132,9 @@ mod create_account_with_rent {
                 ],
                 data: SystemExtrasInstruction::CreateAccountWithRent {
                     space: 42,
-                    program_id: mpl_system_extras::id(),
+                    program_id: PROGRAM_ID,
                 }
-                .try_to_vec()
-                .unwrap(),
+                .data(),
             }],
             Some(&context.payer.pubkey()),
             &[&context.payer, &new_account],
