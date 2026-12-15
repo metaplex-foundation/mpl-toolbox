@@ -107,24 +107,33 @@ mod create_token_if_missing {
         create_mint(&mut context, &mint, &mint_authority.pubkey(), None)
             .await
             .unwrap();
-        create_associated_token_account(
-            &payer.pubkey(),
-            &owner.pubkey(),
-            &mint.pubkey(),
-            &SPL_TOKEN_ID,
+        let transaction = Transaction::new_signed_with_payer(
+            &[create_associated_token_account(
+                &context.payer.pubkey(),
+                &owner.pubkey(),
+                &mint.pubkey(),
+                &SPL_TOKEN_ID,
+            )],
+            Some(&context.payer.pubkey()),
+            &[&context.payer],
+            context.last_blockhash,
         );
+        send_transaction(&mut context, transaction).await.unwrap();
+        let existing_account = get_account(&mut context, &ata_token).await;
 
         // When we call the "CreateTokenIfMissing" instruction.
         let transaction = Transaction::new_signed_with_payer(
             &[create_token_if_missing_instruction(
-                &context.payer.pubkey(),
+                &payer.pubkey(),
                 &ata_token,
                 &mint.pubkey(),
                 &owner.pubkey(),
                 &ata_token,
             )],
+            // Note that we let the context payer pay for the transaction
+            // so the payer's balance only reflects storage fees.
             Some(&context.payer.pubkey()),
-            &[&context.payer],
+            &[&context.payer, &payer],
             context.last_blockhash,
         );
         send_transaction(&mut context, transaction).await.unwrap();
@@ -132,6 +141,8 @@ mod create_token_if_missing {
         // Then the instruction succeeded but no new account was created.
         let payer_balance = get_balance(&mut context, &payer.pubkey()).await;
         assert_eq!(payer_balance, 10_000_000_000);
+        let account = get_account(&mut context, &ata_token).await;
+        assert_eq!(account, existing_account);
     }
 
     #[tokio::test]
@@ -162,14 +173,16 @@ mod create_token_if_missing {
         // When we call the "CreateTokenIfMissing" instruction.
         let transaction = Transaction::new_signed_with_payer(
             &[create_token_if_missing_instruction(
-                &context.payer.pubkey(),
+                &payer.pubkey(),
                 &regular_token.pubkey(),
                 &mint.pubkey(),
                 &owner.pubkey(),
                 &ata_token,
             )],
+            // Note that we let the context payer pay for the transaction
+            // so the payer's balance only reflects storage fees.
             Some(&context.payer.pubkey()),
-            &[&context.payer],
+            &[&context.payer, &payer],
             context.last_blockhash,
         );
         send_transaction(&mut context, transaction).await.unwrap();
@@ -177,6 +190,8 @@ mod create_token_if_missing {
         // Then the instruction succeeded but no new account was created.
         let payer_balance = get_balance(&mut context, &payer.pubkey()).await;
         assert_eq!(payer_balance, 10_000_000_000);
+        let ata_account = context.banks_client.get_account(ata_token).await.unwrap();
+        assert!(ata_account.is_none());
     }
 
     #[tokio::test]
